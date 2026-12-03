@@ -1447,6 +1447,50 @@ def test_across_all_doesnt_keep_showing_the_same_few_panoramas(tmp_path, monkeyp
     assert "aic-3.jpg" in {c["name"] for c in wallpaper.currently_shown()} and put[-1][0] == "each"
 
 
+def test_screens_toggle_changes_the_layout_right_away(tmp_path, monkeypatch):
+    """0.7.3: "Same on all" and "Across all" did nothing until the next painting."""
+    PIL = pytest.importorskip("PIL.Image")
+    from masterpiece import backup, cache, monitors
+    folder = tmp_path / "Masterpiece"
+    folder.mkdir()
+    ratios = [1.3 + i * 0.05 for i in range(8)] + [3.6, 4.4]
+    for i, r in enumerate(ratios):
+        name = f"aic-{i}.jpg"
+        PIL.new("RGB", (int(300 * r), 300), (i * 20, 90, 90)).save(folder / name)
+        cache.kv().set(f"art:{name}", {"id": f"aic-{i}", "title": f"P{i}", "maker": "M", "museum": "X"})
+        cache.kv().set(f"labelled:{name}", False)
+    mons = [{"id": "L", "x": 0, "y": 0, "width": 1920, "height": 1080, "primary": False},
+            {"id": "R", "x": 1920, "y": 0, "width": 1920, "height": 1080, "primary": True}]
+    monkeypatch.setattr(monitors, "layout", lambda: {"monitors": mons, "span": {"width": 3840, "height": 1080}})
+    put = []
+    monkeypatch.setattr(monitors, "set_all", lambda path, span=False: put.append("span" if span else "all"))
+    monkeypatch.setattr(monitors, "set_each", lambda mapping: put.append("each"))
+    monkeypatch.setattr(monitors, "snapshot", lambda: (_ for _ in ()).throw(OSError()))
+    monkeypatch.setattr(backup, "capture", lambda *a, **k: None)
+    s = {"folder": str(folder), "label": False, "mode": "mine"}
+    shown = lambda: {c["key"]: c["name"] for c in wallpaper.currently_shown()}
+
+    wallpaper.show_next(folder, "each", label=False, force="aic-2.jpg")
+    before = shown()
+    assert set(before) == {"L", "R"} and len(set(before.values())) == 2
+
+    wallpaper.refresh_labels({**s, "screens": "same"})          # the main screen's painting everywhere
+    now = shown()
+    assert set(now) == {"L", "R"} and now["L"] == now["R"] == before["R"]
+
+    wallpaper.refresh_labels({**s, "screens": "span"})          # a panorama across both
+    now = shown()
+    assert list(now) == ["span"] and now["span"] in {"aic-8.jpg", "aic-9.jpg"} and put[-1] == "span"
+    pano = now["span"]
+
+    wallpaper.refresh_labels({**s, "screens": "each"})          # the panorama stays on the main screen
+    now = shown()
+    assert set(now) == {"L", "R"} and now["R"] == pano and now["L"] != pano and put[-1] == "each"
+
+    wallpaper.refresh_labels({**s, "screens": "each"})          # nothing changed: nothing new
+    assert shown() == now
+
+
 def test_not_while_busy_waits_and_catches_up(monkeypatch):
     from masterpiece import busy, cache, schedule
     shown = []

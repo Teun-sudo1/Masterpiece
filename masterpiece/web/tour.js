@@ -51,6 +51,8 @@ const TOUR_STEPS = [
     news: "Open a painting for a few lines from Wikipedia about it and its artist. Save the picture, save it as a postcard with its label, or copy the postcard to paste into a chat. Also in the tray menu." },
   { sel: '[data-tab="curator"]', since: "0.7.0", title: "About what's on your screens",
     news: "On the Curator tab, click a painting to read about it right beside the preview. And “Coming next” now follows the Curator's sliders: set a subject to “never” and those paintings stop coming up." },
+  { sel: '[data-tab="settings"]', since: "0.7.4", title: "Screens switch right away",
+    news: "“A painting per screen”, “Same on all” and “Across all” change your screens the moment you click them again. The painting on your main screen stays; with “Across all” a panorama spans them." },
   { sel: '[data-tab="curator"]', since: "0.7.3", title: "Not while you're busy",
     news: "No new painting during a full-screen app, game, presentation or video call: it comes once you're done. Switch it off on the Curator tab (“Not while I'm busy”)." },
   { sel: '[data-tab="settings"]', since: "0.7.3", title: "Drag the painting",

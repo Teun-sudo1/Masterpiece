@@ -1143,7 +1143,39 @@ def refresh_labels(s: dict | None = None) -> dict:
     if not shown:
         return {"wallpapers": {}}
     keep = {(c.get("key") or c["screen"]): c["name"] for c in shown}
+    keep = keep_for_layout(keep, s.get("screens", "each"), folder, s.get("mode") != "curator")
     return {"wallpapers": show_from_settings(s, keep=keep)}
+
+
+def keep_for_layout(keep: dict, screens: str, folder: Path, only_mine: bool = True) -> dict:
+    """What stays on screen when the layout changed ("A painting per screen", "Same on all",
+    "Across all"): the painting on the main screen stays, the layout follows the setting."""
+    lay = monitors.layout()
+    mons = lay["monitors"]
+    if len(mons) < 2 or not keep:
+        return keep
+    main = next((m for m in mons if m.get("primary")), mons[0])
+    names = list(keep.values())
+    first = keep.get(main.get("id")) or keep.get("span") or names[0]
+    if screens == "span" and lay.get("span"):
+        if "span" in keep:
+            return keep
+        files = (my_files(folder) or own_files(folder)) if only_mine else own_files(folder)
+        sizes = {p.name: image_size(_source_for(p)[0]) for p in files}
+        wide = [n for n in names if wide_enough(sizes.get(n), lay["span"])]
+        if not wide:                                   # a panorama from the collection, not a recent one
+            recent = set(cache.kv().get("rotation:recent", 1e12) or [])
+            pano = [n for n, sz in sizes.items() if wide_enough(sz, lay["span"])]
+            wide = [random.choice([n for n in pano if n not in recent] or pano)] if pano else []
+        if not wide:                                   # none at all: the widest of what's on screen
+            wide = sorted((n for n in names if sizes.get(n)),
+                          key=lambda n: sizes[n][0] / sizes[n][1], reverse=True) or [first]
+        return {"span": wide[0]}
+    if "span" in keep:                                 # from "Across all": the panorama stays on the main screen
+        return {main.get("id"): first}
+    if len(names) > 1 and (screens == "same") != (len(set(names)) == 1):
+        return {main.get("id"): first}                 # same ↔ each: the others change
+    return keep
 
 
 def skip(name: str | None = None, s: dict | None = None) -> dict:
