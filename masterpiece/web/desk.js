@@ -322,7 +322,21 @@ function setupDeskDrag() {
   stage.addEventListener("pointerdown", (e) => {
     const chip = e.target.closest(".chip-label"), win = e.target.closest(".desk-screen");
     if (!win) return;
-    if (!chip) return;
+    if (!chip) {                                       // the painting itself: drag the part you see
+      const name = win.dataset.name;
+      const t = name && deskTargets().targets.find((tt) => tt.p && tt.p.name === name);
+      const g = t && placePainting(t.p, t.box.w, t.box.h);
+      if (!g || g.whole || g.cut < 0.01) return;
+      const k = desk.layout.k;
+      desk.drag = { kind: "pic", name, x0: e.clientX, y0: e.clientY, cx0: g.cx, cy0: g.cy, moved: false,
+                    rx: (g.dw - t.box.w) * k, ry: (g.dh - t.box.h) * k };
+      desk.sliding = name;
+      desk.frozen = desk.frozen || { ...desk.layout };
+      try { stage.setPointerCapture(e.pointerId); } catch { /* fine */ }
+      stage.classList.add("dragging");
+      e.preventDefault();
+      return;
+    }
     desk.drag = { kind: "label", win };
     stage.setPointerCapture(e.pointerId);
     stage.classList.add("dragging");
@@ -331,6 +345,15 @@ function setupDeskDrag() {
   stage.addEventListener("pointermove", (e) => {
     const d = desk.drag;
     if (!d) return;
+    if (d.kind === "pic") {
+      const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+      if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true;
+      const clamp = (v) => Math.min(1, Math.max(0, v));
+      // dragging the picture right shows more of its left side, like moving a photo in a frame
+      desk.live[d.name] = [d.rx > 1 ? clamp(d.cx0 - dx / d.rx) : d.cx0, d.ry > 1 ? clamp(d.cy0 - dy / d.ry) : d.cy0];
+      renderDesk();
+      return;
+    }
     if (d.kind === "label") {
       const r = d.win.getBoundingClientRect();
       let x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
@@ -345,6 +368,13 @@ function setupDeskDrag() {
     if (!d) return;
     desk.drag = null;
     stage.classList.remove("dragging");
+    if (d.kind === "pic") {
+      desk.sliding = null;
+      desk.frozen = null;
+      if (d.moved && desk.live[d.name]) saveCrop(d.name, desk.live[d.name].map((x) => Math.round(x * 1000) / 1000));
+      else { delete desk.live[d.name]; renderDesk(); }
+      return;
+    }
     if (d.kind === "label") {
       saveSettings({ labelPos: cur.s.labelPos }).then(() => $("label").checked && refreshLabel());
       autoTones();
@@ -387,7 +417,7 @@ function syncDeskControls() {
   $("labelOpts").classList.toggle("dim", !cur.s.label);
   $("cropNote").textContent = cropMode() === "whole"
     ? "Nothing is cut off; the empty edges are filled. Good for portraits and square paintings."
-    : "The faded part is cut off. Use the slider beside a painting to choose the part yourself: it's saved for that painting, also for later (and on its own page).";
+    : "The faded part is cut off. Drag a painting, or use the slider beside it, to choose the part yourself: it's saved for that painting, also for later (and on its own page).";
 }
 
 function changed(updates, now = false) {               // save, then show it on the desktop too

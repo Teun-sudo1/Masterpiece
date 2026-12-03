@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "masterpiece"
-version = "0.7.2"
+version = "0.7.3"
 description = "Public-domain paintings as your Windows wallpaper"
 readme = "README.md"
 license = "MIT"
@@ -25,4 +25,6 @@ include = ["masterpiece*"]
 masterpiece = ["web/*", "data/*"]
 
 [tool.pytest.ini_options]
-markers = ["live: hits the real museum APIs (deselect with -m 'not live')"]
+markers = ["live: hits the real museum APIs (run them on purpose with -m live)"]
+# The museums' APIs are not contacted on an ordinary test run: python -m pytest -m live does that
+addopts = "-m 'not live'"

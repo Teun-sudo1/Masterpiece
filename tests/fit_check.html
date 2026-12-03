@@ -30,6 +30,18 @@
         cut: st.querySelector(".fit-cut").textContent }));
       const before = measure();
       const note = doc.querySelector("#fit .fit-note").textContent;
+      // drag the painting right and down as far as it goes: the left/top part is saved
+      const fwin = f.contentWindow;
+      const scr = doc.querySelector("#fit .fit-screen.pannable");
+      let draggedSaved = null;
+      if (scr) {
+        const r = scr.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const ev = (type, dx, dy) => scr.dispatchEvent(new fwin.PointerEvent(type,
+          { bubbles: true, pointerId: 7, clientX: x + dx, clientY: y + dy, button: 0, buttons: type === "pointerup" ? 0 : 1 }));
+        ev("pointerdown", 0, 0); ev("pointermove", 40, 40); ev("pointermove", 2000, 2000); ev("pointerup", 2000, 2000);
+        await sleep(800);
+        draggedSaved = ((await (await fetch("/api/settings")).json()).crops || {})[name] || null;
+      }
       const sl = doc.querySelector("#fit .fit-slider");
       let after = null, saved = null, noteAfter = "";
       if (sl) {
@@ -42,7 +54,7 @@
         saved = ((await (await fetch("/api/settings")).json()).crops || {})[name] || null;
       }
       const text = doc.getElementById("fit").textContent;
-      document.getElementById("result").textContent = JSON.stringify({ before, after, note, noteAfter, saved, text });
+      document.getElementById("result").textContent = JSON.stringify({ before, after, note, noteAfter, saved, draggedSaved, text });
     })();
   </script>
 </body>

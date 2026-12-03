@@ -47,6 +47,7 @@ DEFAULTS: dict = {
     "autoUpdate": False,          # install updates by itself while the PC is idle
     "lastVersion": "",            # version seen at the previous start ("What's new" after an update)
     "lockScreen": False,          # also put the painting on the Windows lock screen
+    "quietBusy": True,            # no scheduled change during a full-screen app, presentation or call
     "seasons": False,             # winter scenes in winter, blossom in spring, …
     "theme": "dark",              # the app's look: "dark" | "light" | "system" (as Windows)
     "curatorDaily": 3,            # Curator mode: new paintings it adds per day

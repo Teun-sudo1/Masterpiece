@@ -276,9 +276,11 @@ def taste_key(s: dict) -> str:
 
 def _targets(s: dict) -> tuple[str, list[tuple[int, int]]]:
     lay = monitors.layout()
+    shapes = [(m["width"], m["height"]) for m in lay["monitors"]] or [(1920, 1080)]
     if s.get("screens") == "span" and lay.get("span") and len(lay["monitors"]) > 1:
-        return "screens", [(lay["span"]["width"], lay["span"]["height"])]
-    return "screens", [(m["width"], m["height"]) for m in lay["monitors"]] or [(1920, 1080)]
+        # panoramas span all screens; the rest get one per screen (see wallpaper.span_or_each)
+        return "screens", [(lay["span"]["width"], lay["span"]["height"])] + shapes
+    return "screens", shapes
 
 
 def _never_filter(s: dict):

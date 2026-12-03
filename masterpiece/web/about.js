@@ -105,7 +105,9 @@ function fitShapes(rot, s) {
   if (s.screens === "span" && mons.length > 1) {
     const w = Math.max(...mons.map((m) => m.x + m.width)) - Math.min(...mons.map((m) => m.x));
     const h = Math.max(...mons.map((m) => m.y + m.height)) - Math.min(...mons.map((m) => m.y));
-    return [{ w, h, label: "Across all screens" }];
+    const all = { w, h, label: "Across all screens" };
+    const wide = Math.abs(Math.log((rot._iw / rot._ih) / (w / h))) <= Math.log(1.35);           // as filters.SCREEN_RATIO_TOLERANCE
+    if (wide) return [all];                              // a panorama: it spans them
   }
   const seen = new Map();
   for (const m of mons) {
@@ -134,6 +136,7 @@ async function renderFit(box, p) {
   }
   const own = (s.crops || {})[p.name];
   let at = own ? [...own] : [...(FIT_AT[mode] || FIT_AT.middle)];
+  rot._iw = p.width; rot._ih = p.height;
   const shapes = fitShapes(rot, s);
   const MAXW = 300, MAXH = 170, ROOM = 24;
   const stages = [];
@@ -144,7 +147,7 @@ async function renderFit(box, p) {
     note.replaceChildren(...(mine
       ? [el("b", {}, "Saved for this painting, also for later: "), "every time it comes on your screens, you see this part. ",
          el("button", { type: "button", class: "link", onclick: () => save(null) }, `Back to the setting (${FIT_LABEL[mode] || mode})`)]
-      : [`Now: “${FIT_LABEL[mode] || mode}”, the setting for all paintings. Slide to choose the part yourself: it's saved for this painting, also for later.`]));
+      : [`Now: “${FIT_LABEL[mode] || mode}”, the setting for all paintings. Drag the painting or use the slider to choose the part yourself: it's saved for this painting, also for later.`]));
   }
 
   async function save(focus) {
@@ -190,6 +193,34 @@ async function renderFit(box, p) {
       });
       slider.addEventListener("change", () => save(at.map((x) => Math.round(x * 1000) / 1000)));
       stage.append(slider);
+      // or drag the painting itself, like moving a photo in a frame
+      screen.classList.add("pannable");
+      let drag = null;
+      screen.addEventListener("pointerdown", (e) => {
+        const g = fitPlace(p.width, p.height, sh.w, sh.h, at);
+        drag = { x0: e.clientX, y0: e.clientY, at0: [...at], rx: (g.dw - sh.w) * k, ry: (g.dh - sh.h) * k, moved: false };
+        try { screen.setPointerCapture(e.pointerId); } catch { /* fine */ }
+        screen.classList.add("dragging");
+        e.preventDefault();
+      });
+      screen.addEventListener("pointermove", (e) => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+        if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+        const clamp = (v) => Math.min(1, Math.max(0, v));
+        at = [drag.rx > 1 ? clamp(drag.at0[0] - dx / drag.rx) : drag.at0[0],
+              drag.ry > 1 ? clamp(drag.at0[1] - dy / drag.ry) : drag.at0[1]];
+        draw();
+      });
+      const end = () => {
+        if (!drag) return;
+        const moved = drag.moved;
+        drag = null;
+        screen.classList.remove("dragging");
+        if (moved) save(at.map((x) => Math.round(x * 1000) / 1000));
+      };
+      screen.addEventListener("pointerup", end);
+      screen.addEventListener("pointercancel", end);
     }
     stages.push({ place() {
       const g = fitPlace(p.width, p.height, sh.w, sh.h, at);
@@ -197,7 +228,7 @@ async function renderFit(box, p) {
       Object.assign(ghost.style, { left: `${left + padX + x}px`, top: `${padY + y}px`, width: `${w}px`, height: `${h}px`, display: cuts ? "" : "none" });
       Object.assign(inner.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
       cutTag.textContent = cuts ? `cut off · ${Math.round(g.cut * 100)}%` : "fits: nothing cut off";
-      if (slider && document.activeElement !== slider) slider.value = String(Math.round((g.vertical ? at[1] : at[0]) * 1000));
+      if (slider) slider.value = String(Math.round((g.vertical ? at[1] : at[0]) * 1000));
     } });
     return el("figure", { class: "fit-item" }, stage);
   }));

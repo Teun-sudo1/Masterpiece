@@ -220,9 +220,11 @@ def test_show_next_matches_each_screen_and_renders_exact_size(tmp_path, monkeypa
     assert PIL.open(mapping["B"]).size == (1080, 1920)
     assert shown == {"1920×1080": "aic-1.jpg", "1080×1920": "aic-2.jpg"}   # shape-matched
 
-    wallpaper.show_next(folder, "span", label=True)
+    wallpaper.show_next(folder, "span", label=True, force="aic-1.jpg")     # wide enough: spans them
     kind, path = calls[-1]
     assert kind == "span" and PIL.open(path).size == (3000, 1920)
+    wallpaper.show_next(folder, "span", label=True, force="aic-2.jpg")     # a portrait: a screen each
+    assert calls[-1][0] == "each"
 
 
 def _two_paintings(tmp_path):
@@ -985,7 +987,7 @@ def test_label_only_on_the_chosen_screens(tmp_path, monkeypatch):
     _, mapping = calls[-1]
     assert not plain(mapping["A"]) and not plain(mapping["B"])
 
-    wallpaper.show_next(folder, "span", label=True, style={"where": "main"})   # spanned: only A's part
+    wallpaper.show_next(folder, "span", label=True, style={"where": "main"}, force="aic-1.jpg")   # spanned: only A's part
     _, path = calls[-1]
     with PIL.open(path) as im:                                                # A starts at x=1080, y=429
         a_part, b_part = im.crop((1080, 429, 3000, 1509)), im.crop((0, 0, 1080, 1920))
@@ -1401,3 +1403,86 @@ def test_update_check_waits_after_github_says_busy(monkeypatch):
 def test_tests_never_contact_github():
     from masterpiece import update
     assert "no connection" in update.check(force=True)["error"].lower() or not update.enabled()
+
+
+def test_across_all_doesnt_keep_showing_the_same_few_panoramas(tmp_path, monkeypatch):
+    """Your collection had 3 panoramas in 43: "Across all" cycled just those three."""
+    PIL = pytest.importorskip("PIL.Image")
+    from masterpiece import backup, cache, monitors
+    folder = tmp_path / "Masterpiece"
+    folder.mkdir()
+    ratios = [1.2 + i * 0.02 for i in range(40)] + [3.64, 4.38, 4.5]
+    for i, r in enumerate(ratios):
+        name = f"aic-{i}.jpg"
+        PIL.new("RGB", (int(300 * r), 300), (i * 5 % 255, 90, 90)).save(folder / name)
+        cache.kv().set(f"art:{name}", {"id": f"aic-{i}", "title": f"P{i}", "maker": "M", "museum": "X"})
+        cache.kv().set(f"labelled:{name}", False)
+    mons = [{"id": "L", "x": 0, "y": 0, "width": 1920, "height": 1080, "primary": False},
+            {"id": "R", "x": 1920, "y": 0, "width": 1920, "height": 1080, "primary": True}]
+    lay = {"monitors": mons, "span": {"width": 3840, "height": 1080}}
+    monkeypatch.setattr(monitors, "layout", lambda: lay)
+    put = []
+    monkeypatch.setattr(monitors, "set_all", lambda path, span=False: put.append(("span" if span else "all", path)))
+    monkeypatch.setattr(monitors, "set_each", lambda mapping: put.append(("each", mapping)))
+    monkeypatch.setattr(backup, "capture", lambda *a, **k: None)
+    seen, spans = set(), 0
+    for _ in range(60):
+        wallpaper.show_next(folder, "span", label=False)
+        shown = wallpaper.currently_shown()
+        if shown[0]["key"] == "span":
+            spans += 1
+            assert shown[0]["name"] in {"aic-40.jpg", "aic-41.jpg", "aic-42.jpg"}   # only panoramas span
+        else:
+            assert {c["key"] for c in shown} == {"L", "R"}                    # else one per screen
+        seen |= {c["name"] for c in shown}
+    assert len(seen) >= 35, f"only {len(seen)} different paintings in 60 rounds"
+    assert 1 <= spans <= 20                                               # the panoramas still come up
+    # "Coming next" plans the others too, not only the panoramas
+    upcoming = wallpaper.upcoming(folder, {"screens": "span", "folder": str(folder)})
+    assert len(upcoming) == 3
+    # asking for a panorama spans it; asking for another gives it a screen
+    wallpaper.show_next(folder, "span", label=False, force="aic-41.jpg")
+    assert wallpaper.currently_shown()[0]["key"] == "span"
+    wallpaper.show_next(folder, "span", label=False, force="aic-3.jpg")
+    assert "aic-3.jpg" in {c["name"] for c in wallpaper.currently_shown()} and put[-1][0] == "each"
+
+
+def test_not_while_busy_waits_and_catches_up(monkeypatch):
+    from masterpiece import busy, cache, schedule
+    shown = []
+    monkeypatch.setattr(wallpaper, "show_from_settings", lambda s=None, **kw: shown.append(1) or {"x": "P"})
+    monkeypatch.setattr(schedule, "status", lambda *a, **k: {"active": True, "paused": False})
+    monkeypatch.setattr(busy, "reason", lambda: "a video call")
+    assert wallpaper.scheduled_change({"quietBusy": True}) is None and not shown
+    assert cache.kv().get("rotation:waiting", 1e12)["reason"] == "a video call"
+    assert wallpaper.catch_up({"quietBusy": True}) is None and not shown          # still in the call
+    monkeypatch.setattr(busy, "reason", lambda: "")
+    assert wallpaper.catch_up({"quietBusy": True}) == {"x": "P"} and len(shown) == 1   # done: it comes
+    assert wallpaper.catch_up({"quietBusy": True}) is None and len(shown) == 1        # only once
+    monkeypatch.setattr(busy, "reason", lambda: "a full-screen game")
+    assert wallpaper.scheduled_change({"quietBusy": False}) == {"x": "P"}               # switched off: no waiting
+
+
+def test_waiting_is_forgotten_when_the_rotation_stops(monkeypatch):
+    from masterpiece import busy, cache, schedule
+    monkeypatch.setattr(wallpaper, "show_from_settings", lambda s=None, **kw: {"x": "P"})
+    monkeypatch.setattr(busy, "reason", lambda: "")
+    cache.kv().set("rotation:waiting", {"since": 1, "reason": "a call"})
+    monkeypatch.setattr(schedule, "status", lambda *a, **k: {"active": True, "paused": True})
+    assert wallpaper.catch_up({}) is None and cache.kv().get("rotation:waiting", 1e12) is None
+
+
+def test_busy_ignores_stale_camera_records(monkeypatch, tmp_path):
+    import time as _t
+    from masterpiece import busy
+    now_ft = int((_t.time() + 11644473600) * 1e7)
+    assert busy._fresh(now_ft - 60 * 10**7)                       # a minute ago: a call
+    assert not busy._fresh(now_ft - 9 * 3600 * 10**7)             # 9 hours "in use": left behind
+    exe = tmp_path / "App.exe"
+    exe.write_bytes(b"")
+    leaf = str(exe).replace("\\", "#")
+    assert "#" in leaf and "\\" not in leaf
+    assert busy._still_there(f"X\\NonPackaged\\{leaf}")
+    assert not busy._still_there(f"X\\NonPackaged\\{leaf}".replace("App.exe", "Gone.exe"))
+    assert not busy._still_there(r"X\NonPackaged\C:#Nowhere#Old#Discord.exe")
+    assert busy._still_there(r"X\Microsoft.WindowsCamera_8wekyb3d8bbwe")    # Store apps: no path to check

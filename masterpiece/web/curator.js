@@ -36,7 +36,7 @@ function renderOnScreens() {
   $("nowAbout").hidden = false;
   if (!cur.sel || !tiles.some((t) => t.c.name === cur.sel) && !cur.selPinned) cur.sel = tiles[0].c.name;
   $("nowRow").replaceChildren(...tiles.map(({ c, mons: ms }) => {
-    const span = (cur.s.screens === "span" || c.key === "span") && mons.length > 1;
+    const span = c.key === "span" && mons.length > 1;
     // across all screens: the whole area they cover together; else that screen (or the main one)
     const box = span ? { width: Math.max(...mons.map((x) => x.x + x.width)) - Math.min(...mons.map((x) => x.x)),
                          height: Math.max(...mons.map((x) => x.y + x.height)) - Math.min(...mons.map((x) => x.y)) } : null;
@@ -305,6 +305,7 @@ async function init() {
   $("timeOfDay").checked = !!s.timeOfDay;
   $("seasons").checked = !!s.seasons;
   $("lockScreen").checked = !!s.lockScreen;
+  $("quietBusy").checked = s.quietBusy !== false;
   $("curatorDaily").value = String([1, 2, 3, 5].includes(s.curatorDaily) ? s.curatorDaily : 3);
   $("curatorMax").value = String([10, 20, 30, 50, 100].includes(s.curatorMax) ? s.curatorMax : 20);
   $("surprise").value = String(Number.isInteger(s.curatorSurprise) ? s.curatorSurprise : 2);
@@ -341,6 +342,7 @@ async function init() {
     .then(() => api("/api/rotation")).then(setRotation).catch(() => {});
   $("timeOfDay").addEventListener("change", moodSwitch("timeOfDay"));
   $("seasons").addEventListener("change", moodSwitch("seasons"));
+  $("quietBusy").addEventListener("change", (e) => saveSettings({ quietBusy: e.target.checked }));
   $("lockScreen").addEventListener("change", async (e) => {
     e.target.disabled = true;
     try {

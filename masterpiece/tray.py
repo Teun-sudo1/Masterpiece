@@ -247,6 +247,8 @@ class Tray:
                     from . import update
                     if update.maybe_auto_install():          # only when switched on and the PC is idle
                         next_update_check = time.monotonic() + 3600
+                if cache.kv().get("rotation:waiting", 1e12):
+                    wallpaper.catch_up()                 # a change that waited while you were busy
                 if settings.load().get("mode") == "curator":
                     self.ask_curator(force=False)        # once a day, guarded in curator.py
                 self.refresh()

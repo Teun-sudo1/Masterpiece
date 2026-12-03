@@ -106,7 +106,13 @@ def _side(s, screens, pictures):
 @pytest.mark.parametrize("label,screens,mons,shown,expected", CASES, ids=[c[0] for c in CASES])
 def test_crop_sliders_stay_off_the_preview(tmp_path, monkeypatch, label, screens, mons, shown, expected):
     _setup(tmp_path, monkeypatch, screens, mons, shown)
-    for m in _measure(tmp_path, monkeypatch):
+    res = _measure(tmp_path, monkeypatch)
+    if expected:                                # dragging the painting chose (and saved) its part
+        d = res["dragged"]
+        assert d and d["crop"] is not None, f"{label}: dragging the painting saved nothing"
+        assert 0.0 in d["crop"], f"{label}: dragged to the end, saved {d['crop']}"
+        assert settings.load()["crops"][d["name"]] == d["crop"]
+    for m in res["sizes"]:
         where = f"{label} at {m['size']}"
         scr, pics, sl = m["screens"], m["pictures"], m["sliders"]
         assert len(scr) == len(mons), f"{where}: {len(scr)} screens drawn"
@@ -202,6 +208,7 @@ def test_painting_page_shows_the_part_you_see(tmp_path, monkeypatch, label, scre
         assert "nothing cut off" in r["text"] and r["saved"] is None
         return
     assert "saved for this painting, also for later" in r["note"].lower()
+    assert r["draggedSaved"] and r["draggedSaved"][axis] == 0.0, f"{label}: dragging saved {r['draggedSaved']}"
     # moved to the end: saved for this painting, and the page says so
     assert r["saved"] and r["saved"][axis] == 1.0, f"{label}: saved {r['saved']}"
     assert "saved for this painting, also for later" in r["noteAfter"].lower() and "back to the setting" in r["noteAfter"].lower()

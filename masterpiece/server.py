@@ -277,6 +277,7 @@ class Handler(BaseHTTPRequestHandler):
                 "curatorLatest": curator.latest(folder), "curatorLast": cache.kv().get("curator:last", 1e12) or "",
                 "curatorBusy": bool(cache.kv().get("curator:running", curator.RUN_GUARD)),
                 "offline": bool(net.offline_since()), "curatorWaiting": bool(cache.kv().get("curator:waiting", 1e12)),
+                "waiting": (cache.kv().get("rotation:waiting", 1e12) or {}).get("reason", ""),
                 **self._desktop(s, folder)}
 
     def _desktop(self, s: dict, folder) -> dict:

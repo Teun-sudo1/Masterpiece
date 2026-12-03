@@ -745,6 +745,12 @@ def show_next(folder: Path, screens: str = "each", label: bool = True,
     mons = lay["monitors"] or [{"id": None, "x": 0, "y": 0, "width": 1920, "height": 1080, "primary": True}]
     main = next((m for m in mons if m.get("primary")), mons[0])
 
+    # "Across all": only a painting about as wide as all screens together spans them. Few
+    # paintings are (often 3 in 40), so in between the others get one per screen: otherwise
+    # the same few panoramas come up again and again.
+    if screens == "span" and len(mons) > 1 and lay.get("span"):
+        screens = span_or_each(pool, sizes, lay["span"], avoid, queue, force, keep)
+
     # Work out what goes where: (key, width, height, label region)
     where = labelled_screens(mons, label_style(style)["where"])
     if screens == "span" and len(mons) > 1 and lay.get("span"):
@@ -864,13 +870,41 @@ def show_next(folder: Path, screens: str = "each", label: bool = True,
 UPCOMING = 3
 
 
+def wide_enough(size, span: dict) -> bool:
+    """Is a painting about as wide as all screens together ("Across all")?"""
+    return bool(size) and ratio_close(size[0] / size[1], span["width"] / span["height"])
+
+
+def span_or_each(pool: list[Path], sizes: dict, span: dict, avoid=(), queue=(), force=None, keep=None) -> str:
+    """"Across all", this round: "span" for a panorama, else "each" (a painting per screen).
+    What decides: the painting you asked for, the one staying (skip), the first that's queued,
+    else chance, in proportion to how many panoramas there are."""
+    by_name = {p.name: p for p in pool}
+    if force:
+        p = by_name.get(force)
+        return "span" if p and wide_enough(sizes.get(p), span) else "each"
+    if keep:
+        return "span" if any(k in ("span", "All screens (spanned)") for k in keep) else "each"
+    for name in queue or ():
+        p = by_name.get(name)
+        if p and p not in avoid and sizes.get(p):
+            return "span" if wide_enough(sizes[p], span) else "each"
+    free = [p for p in pool if p not in avoid and sizes.get(p)] or [p for p in pool if sizes.get(p)]
+    wide = [p for p in free if wide_enough(sizes[p], span)]
+    if not wide:
+        return "each"
+    return "span" if random.random() < len(wide) / len(free) else "each"
+
+
 def screen_shapes(screens: str = "each") -> list[tuple[int, int]]:
-    """The w×h of what gets a painting: each screen, or the whole spanned desktop."""
+    """The w×h of what gets a painting: each screen, and with "Across all" also the whole
+    spanned desktop (panoramas span it, the others get a screen each)."""
     lay = monitors.layout()
     mons = lay["monitors"] or [{"width": 1920, "height": 1080}]
+    shapes = [(m["width"], m["height"]) for m in mons]
     if screens == "span" and len(mons) > 1 and lay.get("span"):
-        return [(lay["span"]["width"], lay["span"]["height"])]
-    return [(m["width"], m["height"]) for m in mons]
+        shapes = [(lay["span"]["width"], lay["span"]["height"])] + shapes
+    return shapes
 
 
 def upcoming(folder: Path, s: dict | None = None, n: int = UPCOMING) -> list[str]:
@@ -952,6 +986,37 @@ def shown_summary() -> list[dict]:
         else:
             out[c["name"]] = dict(c)
     return list(out.values())
+
+
+def scheduled_change(s: dict | None = None) -> dict | None:
+    """The rotation's own change (not one you asked for): held back while you're busy
+    ("Not while I'm busy"). None = waiting; the tray shows it once you're done."""
+    from . import busy, settings as _settings
+    s = s or _settings.load()
+    why = busy.reason() if s.get("quietBusy", True) else ""
+    if why:
+        cache.kv().set("rotation:waiting", {"since": time.time(), "reason": why})
+        return None
+    cache.kv().set("rotation:waiting", None)
+    return show_from_settings(s)
+
+
+def catch_up(s: dict | None = None) -> dict | None:
+    """Called every minute by the tray: a change that waited is shown once you're done
+    (or at once when "Not while I'm busy" was switched off meanwhile)."""
+    from . import busy, settings as _settings
+    w = cache.kv().get("rotation:waiting", 1e12)
+    if not w:
+        return None
+    s = s or _settings.load()
+    st = schedule.status()
+    if not st.get("active") or st.get("paused"):     # stopped or paused meanwhile: forget it
+        cache.kv().set("rotation:waiting", None)
+        return None
+    if s.get("quietBusy", True) and busy.reason():
+        return None
+    cache.kv().set("rotation:waiting", None)
+    return show_from_settings(s)
 
 
 def show_from_settings(s: dict | None = None, **kw) -> dict:

@@ -163,7 +163,9 @@ function renderRotBar(r) {
     : paused ? "Paused" : `Changes ${intervalText(r.interval)}${r.nextRun ? ` · next at ${shortTime(r.nextRun)}` : ""}`;
   $("rotStatus").replaceChildren(...[el("span", { class: `dot${active && !paused ? " on" : ""}` }), status,
     r.offline && el("span", { class: "offline-pill", title: "No internet connection. Masterpiece keeps changing between "
-      + `the ${r.count || ""} paintings you have; the Curator looks for new ones once you're back online.` }, "Offline")].filter(Boolean));
+      + `the ${r.count || ""} paintings you have; the Curator looks for new ones once you're back online.` }, "Offline"),
+    active && !paused && r.waiting && el("span", { class: "offline-pill", title: "“Not while I'm busy” is on (Curator tab): "
+      + "the next painting comes once you're done." }, `Waiting: ${r.waiting}`)].filter(Boolean));
   for (const b of $("rotMode").querySelectorAll("button")) {
     const on = b.dataset.mode === (r.mode === "curator" ? "curator" : "rotate");
     b.classList.toggle("on", on);

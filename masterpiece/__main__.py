@@ -63,7 +63,12 @@ def main(argv: list[str] | None = None) -> int:
                 curator.run_if_due(s)                # new ones go to the front of "Coming next"
             except Exception as e:                   # offline etc.: just rotate what we have
                 print(f"Curator: {e}", file=sys.stderr)
-        chosen = wallpaper.show_from_settings(s)     # follows "Coming next"
+        chosen = wallpaper.scheduled_change(s)       # follows "Coming next"; waits while you're busy
+        if chosen is None:
+            from . import cache
+            w = cache.kv().get("rotation:waiting", 1e12) or {}
+            print(f"Not now: {w.get('reason', 'you are busy')}. The tray shows it once you're done.")
+            return 0
         if not chosen:
             print(f"No paintings in {folder}. Open Masterpiece first.", file=sys.stderr)
             return 1
