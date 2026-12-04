@@ -140,6 +140,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(wallpaper.saved_ids(folder, mine=True))
                 if url.path == "/api/rotation":
                     return self._json(self._rotation_status())
+                if url.path == "/api/games":              # the Play tab: paintings on your PC + best scores
+                    from . import games
+                    return self._json({"paintings": games.paintings(), "best": games.best()})
                 if url.path == "/api/update":
                     return self._json(self._update_status())
                 if url.path == "/api/system":
@@ -247,6 +250,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._collection(body)
             if path == "/api/update":
                 return self._update(body)
+            if path == "/api/games":                 # a finished game: keep it if it's your best
+                from . import games
+                try:
+                    return self._json(games.record(str(body.get("game") or ""), body.get("score")))
+                except ValueError as e:
+                    return self._error(400, str(e))
             if path == "/api/system":
                 return self._system(body)
             if path == "/api/report":                # the (edited) report -> GitHub "new issue" link

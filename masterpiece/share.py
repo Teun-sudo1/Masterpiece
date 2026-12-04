@@ -123,7 +123,14 @@ def reveal(path: Path) -> None:
     path = Path(path).resolve()
     if path.parent != saved_dir().resolve() or not path.exists():
         raise FileNotFoundError(path)
-    subprocess.Popen(["explorer", f"/select,{path}"])
+    # Explorer reads its own command line: only the path may be quoted. As a list, Python would
+    # quote all of "/select,C:\...\Saved from Masterpiece\..." (it has spaces) and Explorer
+    # then just opens Documents. A Windows path can't contain a quote, so this is safe.
+    subprocess.Popen(reveal_command(path))
+
+
+def reveal_command(path: Path) -> str:
+    return f'explorer /select,"{path}"'
 
 
 def copy(folder: Path, name: str, kind: str = "postcard") -> None:

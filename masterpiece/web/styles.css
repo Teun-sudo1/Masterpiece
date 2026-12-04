@@ -707,3 +707,67 @@ dialog .prev { left: 8px; } dialog .next { right: 8px; }
   .now-wrap { flex-direction: column; }
   .now-about .about { position: static; max-height: 420px; }
 }
+
+/* Play tab: "Older or newer?" and the jigsaw puzzle */
+.play-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.play-head .muted { margin: 0; }
+.game-pick button { font-size: 14px; padding: 7px 16px; }
+.game-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.game-bar h3 { margin: 0; margin-right: auto; font-family: var(--serif); font-size: 20px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.game-bar .score { font-size: 14px; }
+.game-bar .score b { font-variant-numeric: tabular-nums; }
+.game-help { margin: 12px 0 0; }
+.game-over { margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: var(--panel-2);
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.game-over p { margin: 0; margin-right: auto; line-height: 1.5; }
+.over-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.game-empty { text-align: center; padding: 36px 18px; }
+.game-empty h3 { margin: 0 0 6px; }
+
+.duel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 18px; align-items: stretch; }
+.duel-or { align-self: center; color: var(--muted); font-family: var(--serif); font-style: italic; font-size: 18px; }
+button.duel-card { display: flex; flex-direction: column; padding: 0; text-align: left; overflow: hidden;
+  border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, transform .15s; }
+button.duel-card:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
+button.duel-card:disabled { opacity: 1; cursor: default; }
+.duel-pic { display: block; height: min(46vh, 420px); background: #000; }
+.duel-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.duel-text { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 12px; min-width: 0; }
+.duel-text b { font-family: var(--serif); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel-text > span { color: var(--muted); font-size: 13px; }
+.duel-text .duel-year { color: var(--text); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; }
+button.duel-card.older .duel-year { color: var(--accent); }
+button.duel-card.right { box-shadow: 0 0 0 3px #5fa86b; border-color: #5fa86b; }
+button.duel-card.wrong { box-shadow: 0 0 0 3px var(--danger); border-color: var(--danger); }
+@media (max-width: 760px) {
+  .duel { grid-template-columns: 1fr; }
+  .duel-pic { height: 30vh; }
+}
+
+.ghost-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.puzzle-wrap { display: flex; gap: 20px; align-items: flex-start; }
+.board { position: relative; flex: none; border-radius: 4px; background: var(--panel-2);
+  box-shadow: 0 0 0 1px var(--line-2); touch-action: none; }
+.board::before { content: ""; position: absolute; inset: 0; background: var(--pic) center / 100% 100%;
+  opacity: 0; transition: opacity .3s; border-radius: 4px; }
+.board.ghost::before { opacity: .18; }
+.cell { position: absolute; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line-2) 70%, transparent); }
+.board.done .cell { box-shadow: none; }
+.board.done { box-shadow: 0 0 0 2px var(--accent), 0 12px 40px rgba(0,0,0,.45); }
+.tray { flex: 1 1 auto; min-width: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start;
+  gap: 8px; padding: 4px; touch-action: none; }
+.piece { width: var(--pw, 80px); height: var(--ph, 60px); background-repeat: no-repeat; border-radius: 2px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08); cursor: grab; touch-action: none; }
+.piece:focus-visible, .piece.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+.piece.dragging { position: fixed; z-index: 50; cursor: grabbing; box-shadow: 0 14px 34px rgba(0,0,0,.6); pointer-events: none; }
+.piece.placed { width: 100%; height: 100%; border-radius: 0; box-shadow: none; cursor: default; animation: snap .25s ease-out; }
+.board.done .piece.placed { animation: none; }
+.piece.shake { animation: shake .35s; }
+@keyframes snap { from { transform: scale(1.08); filter: brightness(1.3); } to { transform: none; filter: none; } }
+@keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (max-width: 760px) { .puzzle-wrap { flex-direction: column; } .tray { width: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .piece.placed, .piece.shake, button.duel-card { animation: none; transition: none; }
+}

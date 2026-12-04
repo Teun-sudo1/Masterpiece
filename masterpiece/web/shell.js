@@ -83,6 +83,7 @@ const TABS = [
   ["search", "Search art", "/"],
   ["collection", "My collection", "collection.html"],
   ["curator", "Curator", "curator.html"],
+  ["play", "Playtime", "play.html"],
   ["settings", "Settings", "settings.html"],
 ];
 

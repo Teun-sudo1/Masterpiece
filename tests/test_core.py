@@ -1292,6 +1292,13 @@ def test_share_save_and_reveal_guard(tmp_path, monkeypatch):
         share.reveal(folder / "aic-1.jpg")                                 # only the saved folder
     with pytest.raises(FileNotFoundError):
         share.save(folder, "../secret.jpg")
+    # "Show in folder": Explorer gets /select, then the quoted path (not one quoted whole,
+    # which it doesn't understand: it opened Documents instead)
+    import subprocess
+    ran = []
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, *a, **k: ran.append(cmd))
+    share.reveal(q)
+    assert ran == [f'explorer /select,"{q.resolve()}"']
 
 
 # ------------------------------------------------------------------ Wikipedia

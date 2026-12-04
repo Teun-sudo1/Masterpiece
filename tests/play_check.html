@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Play check</title>
+  <style>body { margin: 0; } iframe { border: 0; display: block; }</style>
+</head>
+<body>
+  <!-- Used by tests/test_play.py: opens the Play tab (in an iframe), plays "Older or newer?"
+       (3 right, then 1 wrong) and solves a 9-piece jigsaw by dragging, measuring the layout. -->
+  <iframe id="f"></iframe>
+  <pre id="result"></pre>
+  <script>
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rect = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+    const q = new URLSearchParams(location.search);
+    const out = { problems: [] };
+    const problem = (s) => out.problems.push(s);
+
+    async function open(url, ready) {
+      const f = document.getElementById("f");
+      await new Promise((r) => { f.onload = r; f.src = url; });
+      const doc = f.contentWindow.document;
+      for (let i = 0; i < 100 && !ready(doc); i++) await sleep(100);
+      await sleep(400);
+      return [f.contentWindow, doc];
+    }
+
+    async function olderGame() {
+      const [win, doc] = await open("/play.html#older", (d) => d.querySelectorAll(".duel-card").length === 2);
+      const cards = () => [...doc.querySelectorAll(".duel-card")];
+      if (cards().length !== 2) return problem("Older or newer?: no two paintings");
+      const r = cards().map(rect);
+      if (!(r[0].r <= r[1].l)) problem("Older or newer?: the two paintings overlap or aren't side by side");
+      if (cards().some((c) => c.querySelector(".duel-year").textContent !== "?")) problem("the years show before you choose");
+      out.olderTab = doc.querySelector('[data-tab="play"]').classList.contains("on");
+      // 3 right (ArrowLeft/ArrowRight and clicks), then 1 wrong
+      for (let i = 0; i < 4; i++) {
+        for (let k = 0; k < 40 && cards().some((c) => c.disabled); k++) await sleep(100);
+        const pair = win.eval("older.pair");
+        const right = pair[0].yearNum < pair[1].yearNum ? 0 : 1;
+        const side = i < 3 ? right : 1 - right;
+        if (i === 1) doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: side ? "ArrowRight" : "ArrowLeft", bubbles: true }));
+        else cards()[side].click();
+        await sleep(100);
+        const c = cards();
+        if (c.some((x) => x.querySelector(".duel-year").textContent === "?")) problem(`round ${i + 1}: the years didn't show`);
+        if (!c[side].classList.contains(i < 3 ? "right" : "wrong")) problem(`round ${i + 1}: not marked ${i < 3 ? "right" : "wrong"}`);
+        if (!c[right].classList.contains("older")) problem(`round ${i + 1}: the older one isn't marked`);
+        await sleep(1600);
+      }
+      for (let k = 0; k < 30 && doc.getElementById("olderOver").hidden; k++) await sleep(100);
+      out.olderOver = doc.getElementById("olderOver").hidden ? "" : doc.getElementById("olderOver").textContent;
+      out.olderStreak = doc.getElementById("olderStreak").textContent;
+    }
+
+    async function puzzle() {
+      try { localStorage.setItem("puzzleSize", "9"); } catch {}
+      const name = q.get("name");
+      const [win, doc] = await open(`/play.html?puzzle=${encodeURIComponent(name)}#puzzle`, (d) => d.querySelectorAll(".piece").length === 9);
+      const board = doc.getElementById("board"), tray = doc.getElementById("tray");
+      const pieces = [...doc.querySelectorAll(".piece")];
+      if (pieces.length !== 9) return problem(`jigsaw: ${pieces.length} pieces`);
+      const b = rect(board), t = rect(tray), main = rect(doc.querySelector("main"));
+      out.board = b; out.tray = t;
+      if (b.w < 300) problem(`jigsaw: the board is only ${b.w}px wide`);
+      if (Math.abs(b.w / b.h - Number(q.get("ratio"))) > 0.05) problem(`jigsaw: board ratio ${b.w / b.h}`);
+      if (t.l < b.r) problem("jigsaw: the tray overlaps the board");
+      if (b.r > main.r + 1 || t.r > main.r + 1) problem("jigsaw: wider than the page");
+      if (doc.documentElement.scrollWidth > doc.documentElement.clientWidth + 1) problem("jigsaw: the page scrolls sideways");
+      for (const p of pieces) {
+        const r = rect(p);
+        if (r.w < 30 || r.l < t.l - 1 || r.r > t.r + 1) problem(`jigsaw: piece ${p.dataset.i} isn't in the tray (${JSON.stringify(r)})`);
+      }
+      const drag = (p, x, y) => {
+        const r = p.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+        const ev = (type, tx, ty, target) => target.dispatchEvent(new win.PointerEvent(type,
+          { bubbles: true, pointerId: 3, clientX: tx, clientY: ty, button: 0, buttons: type === "pointerup" ? 0 : 1 }));
+        ev("pointerdown", x0, y0, p);
+        ev("pointermove", x0 + 20, y0 + 20, doc);
+        ev("pointermove", x, y, doc);
+        ev("pointerup", x, y, doc);
+      };
+      const cellMid = (i) => { const r = rect(doc.querySelector(`.cell[data-i="${i}"]`)); return [r.l + r.w / 2, r.t + r.h / 2]; };
+      // wrong place first: it goes back to the tray
+      const p0 = doc.querySelector('.piece[data-i="0"]');
+      drag(p0, ...cellMid(8));
+      await sleep(100);
+      if (p0.parentElement !== tray || p0.classList.contains("dragging")) problem("jigsaw: a piece dropped on the wrong place didn't go back");
+      // click a piece, then its place
+      const p4 = doc.querySelector('.piece[data-i="4"]');
+      p4.dispatchEvent(new win.PointerEvent("pointerdown", { bubbles: true, pointerId: 4, clientX: rect(p4).l + 5, clientY: rect(p4).t + 5, button: 0, buttons: 1 }));
+      doc.dispatchEvent(new win.PointerEvent("pointerup", { bubbles: true, pointerId: 4, clientX: rect(p4).l + 5, clientY: rect(p4).t + 5, button: 0 }));
+      doc.querySelector('.cell[data-i="4"]').click();
+      await sleep(100);
+      if (p4.parentElement !== doc.querySelector('.cell[data-i="4"]')) problem("jigsaw: click a piece, then its place, didn't place it");
+      for (let i = 0; i < 9; i++) {
+        if (i === 4) continue;
+        const p = doc.querySelector(`.piece[data-i="${i}"]`);
+        drag(p, ...cellMid(i));
+        await sleep(60);
+        if (p.parentElement !== doc.querySelector(`.cell[data-i="${i}"]`)) problem(`jigsaw: piece ${i} wasn't placed`);
+        const cell = doc.querySelector(`.cell[data-i="${i}"]`);  // layout size: the snap animation scales it a moment
+        if (Math.abs(p.offsetWidth - cell.offsetWidth) > 1 || Math.abs(p.offsetHeight - cell.offsetHeight) > 1 || p.offsetLeft || p.offsetTop)
+          problem(`jigsaw: piece ${i} doesn't fill its place`);
+      }
+      for (let k = 0; k < 30 && doc.getElementById("puzzleOver").hidden; k++) await sleep(100);
+      out.puzzleOver = doc.getElementById("puzzleOver").hidden ? "" : doc.getElementById("puzzleOver").textContent;
+      out.puzzleDone = board.classList.contains("done");
+    }
+
+    (async () => {
+      const f = document.getElementById("f");
+      f.style.width = `${q.get("w") || 1300}px`;
+      f.style.height = "900px";
+      try { await olderGame(); } catch (e) { problem(`older: ${e}`); }
+      try { await puzzle(); } catch (e) { problem(`puzzle: ${e}`); }
+      out.best = (await (await fetch("/api/games")).json()).best;
+      document.getElementById("result").textContent = JSON.stringify(out);
+    })();
+  </script>
+</body>
+</html>

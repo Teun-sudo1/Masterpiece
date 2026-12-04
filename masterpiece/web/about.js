@@ -58,6 +58,8 @@ async function renderAbout(box, name, opts = {}) {
             onclick: () => act({ action: "favourite", name, on: !p.favourite }, again) }, p.favourite ? "♥ Favourite" : "♡ Favourite"),
           el("button", { type: "button", title: "Remove it from your collection and show another painting there",
             onclick: () => act({ action: "skip", name }, () => location.replace("collection.html")) }, "Skip"),
+          el("a", { class: "button", href: `play.html?puzzle=${encodeURIComponent(name)}#puzzle`,
+            title: "This painting as a jigsaw puzzle (Playtime)" }, "Make a puzzle"),
           museumBtn)]),
       el("div", { class: "keep" },
         el("span", {}, "Keep or share:"),

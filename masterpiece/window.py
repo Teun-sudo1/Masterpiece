@@ -54,6 +54,32 @@ class AppWindow:
             hidden=hidden, background_color="#000000", text_select=True)
         self.window.events.closing += self._on_closing
 
+    # ------------------------------------------------------------ black window
+    # After sleep (or a full-screen game resetting the graphics driver) WebView2 can lose the
+    # process that draws the page: the window stays black until the page is loaded again.
+    # So the page is loaded again when the window is opened and after a sleep (tray.py).
+    # (Listening to WebView2's ProcessFailed from Python made the window hang: not used.)
+
+    def reload(self) -> None:
+        """Load the page that's open again (the same page, freshly drawn)."""
+        if not self.window:
+            return
+        try:
+            if not self.window.events.shown.is_set():
+                return            # never shown yet (started in the tray): its first page is fresh anyway,
+        except AttributeError:    # and pywebview would wait 20 s for it to be shown
+            pass
+        try:
+            url = self.window.get_current_url() or ""
+        except Exception:
+            url = ""
+        if not url.startswith(self.base):        # nothing yet, or an error page: start again
+            url = self.base
+        try:
+            self.window.load_url(url)
+        except Exception:
+            pass
+
     def _on_closing(self):
         if self.quitting:
             return True
@@ -65,10 +91,13 @@ class AppWindow:
         return False
 
     def show(self, path: str = "") -> None:
+        was_shown = self.window.events.shown.is_set()
+        self.window.show()                  # first: pywebview only loads pages in a window that's been shown
+        self.window.restore()               # un-minimise
         if path:
             self.window.load_url(self.base + path.lstrip("/"))
-        self.window.show()
-        self.window.restore()               # un-minimise
+        elif was_shown:
+            self.reload()                   # never a black window from before (sleep, a game)
         try:
             self.window.on_top = True       # bring to front, then behave normally again
             self.window.on_top = False

@@ -237,8 +237,16 @@ class Tray:
 
     def _keep_fresh(self):
         next_update_check = time.monotonic() + 30           # shortly after start, then every 6 hours
+        last_tick = time.time()
         while True:                       # pick up changes made from the web page / the rotation task
             time.sleep(60)
+            now = time.time()
+            slept, last_tick = now - last_tick > 180, now   # a minute took much longer: the PC slept
+            try:
+                if slept and self.win:
+                    self.win.reload()                    # the window's page can be black after sleep
+            except Exception:
+                pass
             try:
                 if UPDATE_REPO and time.monotonic() >= next_update_check:
                     next_update_check = time.monotonic() + 6 * 3600
