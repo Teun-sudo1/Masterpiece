@@ -105,6 +105,10 @@ def setup(version: str) -> int:
     sha = hashlib.sha256(out.read_bytes()).hexdigest()
     out.with_name(out.name + ".sha256").write_text(f"{sha}  {out.name}\n", encoding="ascii")
     print(f"Built {out}\n      {out.name}.sha256  ({sha[:16]}…)")
+    # The README on GitHub names the version that's being released
+    sys.path.insert(0, str(Path(__file__).parent))
+    import readme
+    readme.main(version)
     return 0
 
 

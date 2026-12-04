@@ -6,12 +6,27 @@ Masterpiece searches the open-access collections of great museums, fits the pain
 each of your screens, and changes them as often as you like. Or let the **Curator** choose:
 every day it adds a few new paintings that suit your taste.
 
+<!-- latest:start -->
+**Latest version: 0.7.5** · [Download the installer](https://github.com/Teun-sudo1/Masterpiece/releases/latest) (Masterpiece-Setup-0.7.5.exe) · [All versions](https://github.com/Teun-sudo1/Masterpiece/releases)
+<!-- latest:end -->
+
 ![Masterpiece screenshot](docs/screenshot.png)
+
+### New in 0.7.5
+
+- **Playtime**, a new tab with two games made from your own paintings: *Older or newer?* (which
+  was painted first?) and a jigsaw puzzle with 9, 16 or 36 pieces. Your best scores are kept, and a
+  painting's page has *Make a puzzle*.
+- The window no longer stays black after your PC has been asleep.
+- *Show in folder* opens Pictures › Saved from Masterpiece with your file selected.
+
+Already installed? Masterpiece tells you when there's a new version: click the version number,
+then **Install now**.
 
 > **Not an official app.** Masterpiece is an independent open-source project. It is not
 > made, endorsed or supported by any of the museums whose public APIs it uses.
 
-## Four tabs
+## Five tabs
 
 A bar along the bottom of every tab shows whether the rotation runs, with ◀ previous, pause, ▶ next,
 **Restore my wallpaper**, and a switch between *Curator chooses* and *My collection*.
@@ -47,6 +62,11 @@ Click a painting for its info card with the museum's description or facts.
 
 The first time you open Masterpiece a short **tour** shows you around; after an update it shows only
 what's new (Settings → *Take the tour* plays it all again).
+
+**Playtime** — two games with the paintings on your PC (no museum is contacted): *Older or newer?*
+shows two paintings, you pick the one painted first, and it gets harder as your streak grows; the
+*jigsaw puzzle* cuts a painting into 9, 16 or 36 pieces to drag into place, against the clock.
+Your best streak and best times are kept.
 
 **Settings** — dark or light look (or as Windows), how many paintings to keep, start with Windows, updates (*install automatically*
 while you're away), storage (what takes how much space, *Free up space*), the guide, and a problem
@@ -100,7 +120,8 @@ Installed copies check this repository's GitHub Releases (`UPDATE_REPO` in
 `masterpiece/__init__.py`) about once a day and offer *Install now*. To publish one:
 
 1. Raise `__version__` in `masterpiece/__init__.py` (and `version` in `pyproject.toml`).
-2. `python packaging\build.py --setup`
+2. `python packaging\build.py --setup` (it also sets the README's *Latest version*); write the
+   README's *New in <version>* list.
 3. On GitHub: *Releases → Draft a new release*, tag `v<version>`, write what's new, and attach
    `dist\Masterpiece-Setup-<version>.exe` and its `.sha256` file. Publish.
 
